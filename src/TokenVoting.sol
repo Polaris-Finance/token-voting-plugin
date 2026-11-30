@@ -271,8 +271,8 @@ contract TokenVoting is IMembership, MajorityVotingBase {
 
     /// @inheritdoc IMembership
     function isMember(address _account) external view returns (bool) {
-        // A member must own at least one token or have at least one token delegated to her/him.
-        return votingToken.getVotes(_account) > 0 || IERC20Upgradeable(address(votingToken)).balanceOf(_account) > 0;
+        // A member must have at least one token delegated to her/him to be able to vote.
+        return votingToken.getVotes(_account) > 0;
     }
 
     /// @inheritdoc MajorityVotingBase
