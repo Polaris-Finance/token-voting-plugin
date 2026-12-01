@@ -57,6 +57,7 @@ contract TokenVotingSetupZkSyncTest is TestBase {
             minParticipation: 200_000,
             minDuration: 1 hours,
             maxDuration: 14 days,
+            expirationTime: 30 days,
             minProposerVotingPower: 0
         });
         defaultTokenSettings = PluginSetupContract.TokenSettings({addr: address(0), name: "MyToken", symbol: "TKN"});
@@ -648,7 +649,7 @@ contract TokenVotingSetupZkSyncTest is TestBase {
         );
         assertEq(
             data1,
-            hex"0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000007a1200000000000000000000000000000000000000000000000000000000000030d400000000000000000000000000000000000000000000000000000000000000e100000000000000000000000000000000000000000000000000000000000127500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001a00000000000000000000000000000000000000000000000000000000000000280000000000000000000000000ddc10602782af652bb913f7bde1fd82981db7dd9000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000493e0000000000000000000000000000000000000000000000000000000000000032000000000000000000000000000000000000000000000000000000000000003600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000a000000000000000000000000000000000000000000000000000000000000000074d79546f6b656e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003544b4e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000430783131000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000a11ce00000000000a11ce00000000000a11ce000000000000000000000000000b0b00000000b0b00000000b0b00000000b0b0"
+            hex"0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000007a1200000000000000000000000000000000000000000000000000000000000030d400000000000000000000000000000000000000000000000000000000000000e1000000000000000000000000000000000000000000000000000000000001275000000000000000000000000000000000000000000000000000000000000278d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c000000000000000000000000000000000000000000000000000000000000002a0000000000000000000000000ddc10602782af652bb913f7bde1fd82981db7dd9000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000493e0000000000000000000000000000000000000000000000000000000000000034000000000000000000000000000000000000000000000000000000000000003800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000a000000000000000000000000000000000000000000000000000000000000000074d79546f6b656e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003544b4e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000430783131000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000a11ce00000000000a11ce00000000000a11ce000000000000000000000000000b0b00000000b0b00000000b0b00000000b0b0"
         );
 
         // 2
@@ -724,7 +725,7 @@ contract TokenVotingSetupZkSyncTest is TestBase {
         (dao, plugin,,) = new SimpleBuilder().build();
 
         bytes memory updateInnerData =
-            abi.encode(uint256(0), IPlugin.TargetConfig(address(0), IPlugin.Operation.Call), "");
+            abi.encode(uint256(0), IPlugin.TargetConfig(address(0), IPlugin.Operation.Call), "", uint32(30 days));
         IPluginSetup.SetupPayload memory updatePayload = IPluginSetup.SetupPayload({
             plugin: address(plugin),
             currentHelpers: new address[](2),
@@ -793,7 +794,7 @@ contract TokenVotingSetupZkSyncTest is TestBase {
         address anticipatedCondition = vm.computeCreateAddress(address(pluginSetup), nonce);
 
         bytes memory updateInnerData =
-            abi.encode(uint256(0), IPlugin.TargetConfig(address(0), IPlugin.Operation.Call), "");
+            abi.encode(uint256(0), IPlugin.TargetConfig(address(0), IPlugin.Operation.Call), "", uint32(30 days));
         IPluginSetup.SetupPayload memory updatePayload = IPluginSetup.SetupPayload({
             plugin: address(plugin),
             currentHelpers: new address[](2),
@@ -851,15 +852,14 @@ contract TokenVotingSetupZkSyncTest is TestBase {
     function test_WhenCallingPrepareUpdateForAnUpdateFromBuild3() external givenTheContextIsPrepareUpdate {
         // It returns the permissions expected for the update from build 3 (empty list)
         address pluginAddr = makeAddr("plugin");
-        bytes memory updateInnerData =
-            abi.encode(uint256(0), IPlugin.TargetConfig(address(0), IPlugin.Operation.Call), "");
+        bytes memory updateInnerData = abi.encode(uint32(30 days));
         IPluginSetup.SetupPayload memory updatePayload =
             IPluginSetup.SetupPayload({plugin: pluginAddr, currentHelpers: new address[](2), data: updateInnerData});
 
         (bytes memory initData, IPluginSetup.PreparedSetupData memory prepared) =
             pluginSetup.prepareUpdate(address(dao), 3, updatePayload);
 
-        assertEq(initData.length, 0);
+        assertEq(initData, abi.encodeWithSelector(TokenVoting.initializeFrom.selector, 3, updateInnerData));
         assertEq(prepared.helpers.length, 0);
         assertEq(prepared.permissions.length, 0);
     }
@@ -1182,14 +1182,14 @@ contract TokenVotingSetupZkSyncTest is TestBase {
         (, TokenVoting plugin,,) = new SimpleBuilder().build();
         address pluginAddr = address(plugin);
         bytes memory updateInnerData =
-            abi.encode(uint256(0), IPlugin.TargetConfig(address(0), IPlugin.Operation.Call), "");
+            abi.encode(uint256(0), IPlugin.TargetConfig(address(0), IPlugin.Operation.Call), "", uint32(30 days));
         IPluginSetup.SetupPayload memory updatePayload =
             IPluginSetup.SetupPayload({plugin: pluginAddr, currentHelpers: new address[](2), data: updateInnerData});
 
         (bytes memory initData, IPluginSetup.PreparedSetupData memory prepared) =
             pluginSetup.prepareUpdate(address(dao), 1, updatePayload);
 
-        assertEq(initData.length, 260);
+        assertEq(initData.length, 292);
         assertEq(prepared.helpers.length, 1);
         assertEq(prepared.permissions.length, 5); // 1 revoke, 4 grants
     }
@@ -1198,7 +1198,7 @@ contract TokenVotingSetupZkSyncTest is TestBase {
         (, TokenVoting plugin,,) = new SimpleBuilder().build();
         address pluginAddr = address(plugin);
         bytes memory updateInnerData =
-            abi.encode(uint256(0), IPlugin.TargetConfig(address(0), IPlugin.Operation.Call), "");
+            abi.encode(uint256(0), IPlugin.TargetConfig(address(0), IPlugin.Operation.Call), "", uint32(30 days));
         IPluginSetup.SetupPayload memory updatePayload =
             IPluginSetup.SetupPayload({plugin: pluginAddr, currentHelpers: new address[](2), data: updateInnerData});
 
@@ -1213,15 +1213,14 @@ contract TokenVotingSetupZkSyncTest is TestBase {
     function test_returnsThePermissionsExpectedForTheUpdateFromBuild3() external givenTheContextIsPrepareUpdate {
         (, TokenVoting plugin,,) = new SimpleBuilder().build();
         address pluginAddr = address(plugin);
-        bytes memory updateInnerData =
-            abi.encode(uint256(0), IPlugin.TargetConfig(address(0), IPlugin.Operation.Call), "");
+        bytes memory updateInnerData = abi.encode(uint32(30 days));
         IPluginSetup.SetupPayload memory updatePayload =
             IPluginSetup.SetupPayload({plugin: pluginAddr, currentHelpers: new address[](2), data: updateInnerData});
 
         (bytes memory initData, IPluginSetup.PreparedSetupData memory prepared) =
             pluginSetup.prepareUpdate(address(dao), 3, updatePayload);
 
-        assertEq(initData.length, 0);
+        assertTrue(initData.length > 0);
         assertEq(prepared.helpers.length, 0);
         assertEq(prepared.permissions.length, 0);
     }

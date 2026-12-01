@@ -118,7 +118,9 @@ contract UpgradingTest is Test {
         bytes memory pluginMetadata = "new-metadata";
         plugin.upgradeToAndCall(
             newImpl,
-            abi.encodeCall(TokenVoting.initializeFrom, (1, abi.encode(minApprovals, targetConfig, pluginMetadata)))
+            abi.encodeCall(
+                TokenVoting.initializeFrom, (1, abi.encode(minApprovals, targetConfig, pluginMetadata, uint32(30 days)))
+            )
         );
 
         address currentImpl = address(plugin.implementation());
@@ -139,6 +141,9 @@ contract UpgradingTest is Test {
         vm.assertEq(uint8(newTargetConfig.operation), uint8(IPlugin.Operation.Call));
         vm.assertEq(TokenVoting(address(plugin)).getMetadata(), "new-metadata");
 
+        // It the expiration time is set during upgrade
+        assertEq(TokenVoting(address(plugin)).expirationTime(), 30 days);
+
         // It the original `initialize` function is disabled post-upgrade
         vm.expectRevert();
         plugin.initialize(
@@ -153,7 +158,7 @@ contract UpgradingTest is Test {
             tok
         );
 
-        (bool open, bool executed, MajorityVotingBase.ProposalParameters memory parameters,,,,) =
+        (bool open, bool executed,, MajorityVotingBase.ProposalParameters memory parameters,,,,) =
             TokenVoting(address(plugin)).getProposal(proposalId);
 
         // Existing proposals should remain available
@@ -165,8 +170,18 @@ contract UpgradingTest is Test {
 
         // Should detect the token clock (timestamp)
         proposalId = TokenVoting(address(plugin)).createProposal("proposal-meta-2", new Action[](0), 0, 0, "");
-        (open, executed, parameters,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
+        (open, executed,, parameters,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
         assertEq(parameters.snapshotTimepoint, block.timestamp - 1);
+
+        // Proposals are not immediately expired after the voting window closes
+        vm.warp(parameters.endDate + 1);
+        (,, bool expired,,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
+        assertFalse(expired, "Proposal should not be expired right after end date");
+
+        // Proposals eventually expire after the expiration time has passed
+        vm.warp(parameters.endDate + 31 days);
+        (,, expired,,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
+        assertTrue(expired, "Proposal should be expired after expiration time");
     }
 
     modifier givenTheContractIsAtR1B2() {
@@ -239,7 +254,9 @@ contract UpgradingTest is Test {
         bytes memory pluginMetadata = "new-metadata";
         plugin.upgradeToAndCall(
             newImpl,
-            abi.encodeCall(TokenVoting.initializeFrom, (1, abi.encode(minApprovals, targetConfig, pluginMetadata)))
+            abi.encodeCall(
+                TokenVoting.initializeFrom, (1, abi.encode(minApprovals, targetConfig, pluginMetadata, uint32(30 days)))
+            )
         );
 
         address currentImpl = address(plugin.implementation());
@@ -260,6 +277,9 @@ contract UpgradingTest is Test {
         vm.assertEq(uint8(newTargetConfig.operation), uint8(IPlugin.Operation.Call));
         vm.assertEq(TokenVoting(address(plugin)).getMetadata(), "new-metadata");
 
+        // The expiration time is set during upgrade
+        assertEq(TokenVoting(address(plugin)).expirationTime(), 30 days);
+
         // It the original `initialize` function is disabled post-upgrade
         vm.expectRevert();
         plugin.initialize(
@@ -274,7 +294,7 @@ contract UpgradingTest is Test {
             tok
         );
 
-        (bool open, bool executed, MajorityVotingBase.ProposalParameters memory parameters,,,,) =
+        (bool open, bool executed,, MajorityVotingBase.ProposalParameters memory parameters,,,,) =
             TokenVoting(address(plugin)).getProposal(proposalId);
 
         // Existing proposals should remain available
@@ -286,7 +306,7 @@ contract UpgradingTest is Test {
 
         // Should detect the token clock (timestamp)
         proposalId = TokenVoting(address(plugin)).createProposal("proposal-meta-2", new Action[](0), 0, 0, "");
-        (open, executed, parameters,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
+        (open, executed,, parameters,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
         assertEq(parameters.snapshotTimepoint, block.timestamp - 1);
     }
 
@@ -358,7 +378,9 @@ contract UpgradingTest is Test {
         address newImpl = address(new TokenVoting());
 
         // It initializeFrom succeeds
-        plugin.upgradeToAndCall(newImpl, abi.encodeCall(TokenVoting.initializeFrom, (3, abi.encode())));
+        plugin.upgradeToAndCall(
+            newImpl, abi.encodeCall(TokenVoting.initializeFrom, (3, abi.encode(uint32(30 days))))
+        );
 
         address currentImpl = address(plugin.implementation());
         assertNotEq(originalImpl, currentImpl);
@@ -378,6 +400,9 @@ contract UpgradingTest is Test {
         vm.assertEq(uint8(newTargetConfig.operation), uint8(IPlugin.Operation.Call));
         vm.assertEq(TokenVoting(address(plugin)).getMetadata(), "more-meta");
 
+        // The expiration time is set during upgrade
+        assertEq(TokenVoting(address(plugin)).expirationTime(), 30 days);
+
         // It the original `initialize` function is disabled post-upgrade
         vm.expectRevert();
         plugin.initialize(
@@ -395,7 +420,7 @@ contract UpgradingTest is Test {
             "some-meta"
         );
 
-        (bool open, bool executed, MajorityVotingBase.ProposalParameters memory parameters,,,,) =
+        (bool open, bool executed,, MajorityVotingBase.ProposalParameters memory parameters,,,,) =
             TokenVoting(address(plugin)).getProposal(proposalId);
 
         // Existing proposals should remain available
@@ -407,7 +432,7 @@ contract UpgradingTest is Test {
 
         // Should detect the token clock (timestamp)
         proposalId = plugin.createProposal("proposal-meta-2", new Action[](0), 0, 0, "");
-        (open, executed, parameters,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
+        (open, executed,, parameters,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
         assertEq(parameters.snapshotTimepoint, block.timestamp - 1);
     }
 }

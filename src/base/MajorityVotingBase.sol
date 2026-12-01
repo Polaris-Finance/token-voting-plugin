@@ -155,6 +155,7 @@ abstract contract MajorityVotingBase is
     ///     Its value has to be in the interval [0, 10^6] defined by `RATIO_BASE = 10**6`.
     /// @param minDuration The minimum duration of the proposal vote in seconds.
     /// @param maxDuration The maximum duration of the proposal vote in seconds.
+    /// @param expirationTime How long after the end date the proposal can be executed
     /// @param minProposerVotingPower The minimum voting power required to create a proposal.
     struct VotingSettings {
         VotingMode votingMode;
@@ -162,6 +163,7 @@ abstract contract MajorityVotingBase is
         uint32 minParticipation;
         uint64 minDuration;
         uint64 maxDuration;
+        uint32 expirationTime; // uint32 allows for up to ~136 years, much more than the 365 days cap
         uint256 minProposerVotingPower;
     }
 
@@ -218,7 +220,7 @@ abstract contract MajorityVotingBase is
 
     /// @notice The [ERC-165](https://eips.ethereum.org/EIPS/eip-165) interface ID of the contract.
     bytes4 internal constant MAJORITY_VOTING_BASE_INTERFACE_ID = this.minDuration.selector ^ this.maxDuration.selector
-        ^ this.minProposerVotingPower.selector ^ this.votingMode.selector ^ this.totalVotingPower.selector
+        ^ this.expirationTime.selector ^ this.minProposerVotingPower.selector ^ this.votingMode.selector ^ this.totalVotingPower.selector
         ^ this.getProposal.selector ^ this.updateVotingSettings.selector ^ this.updateMinApprovals.selector
         ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint256,uint64,uint8,bool)"))
         ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint256,uint64,uint64,uint8,bool)"))
@@ -263,6 +265,11 @@ abstract contract MajorityVotingBase is
     /// @param actual The actual value.
     error MaxDurationOutOfBounds(uint64 limit, uint64 actual);
 
+    /// @notice Thrown if the expiration time value is out of bounds (less than 1 day or greater than 1 year).
+    /// @param limit The limit value.
+    /// @param actual The actual value.
+    error ExpirationTimeOutOfBounds(uint32 limit, uint32 actual);
+
     /// @notice Thrown when a proposal doesn't exist.
     /// @param proposalId The ID of the proposal which doesn't exist.
     error NonexistentProposal(uint256 proposalId);
@@ -298,6 +305,7 @@ abstract contract MajorityVotingBase is
         uint32 minParticipation,
         uint64 minDuration,
         uint64 maxDuration,
+        uint32 expirationTime,
         uint256 minProposerVotingPower
     );
 
@@ -343,8 +351,12 @@ abstract contract MajorityVotingBase is
         // In addition to the current IMajorityVoting interface, also support previous version
         // that did not include the `isMinApprovalReached` and `minApproval` functions, same
         // happens with MAJORITY_VOTING_BASE_INTERFACE which did not include `updateMinApprovals`.
+        // We also support versions that did not include `expirationTime`.
         return _interfaceId == MAJORITY_VOTING_BASE_INTERFACE_ID
             || _interfaceId == MAJORITY_VOTING_BASE_INTERFACE_ID ^ this.updateMinApprovals.selector
+            || _interfaceId == MAJORITY_VOTING_BASE_INTERFACE_ID ^ this.expirationTime.selector
+            || _interfaceId
+                == MAJORITY_VOTING_BASE_INTERFACE_ID ^ this.expirationTime.selector ^ this.updateMinApprovals.selector
             || _interfaceId == type(IMajorityVoting).interfaceId
             || _interfaceId
                 == type(IMajorityVoting).interfaceId ^ this.isMinApprovalReached.selector ^ this.minApproval.selector
@@ -407,6 +419,7 @@ abstract contract MajorityVotingBase is
 
     /// @inheritdoc IProposal
     /// @dev Reverts if the proposal with the given `_proposalId` does not exist.
+    /// @dev Expiration doesn't affect the result, so an expired proposal can still return true
     function hasSucceeded(uint256 _proposalId) public view virtual returns (bool) {
         if (!_proposalExists(_proposalId)) {
             revert NonexistentProposal(_proposalId);
@@ -484,6 +497,12 @@ abstract contract MajorityVotingBase is
         return votingSettings.maxDuration;
     }
 
+    /// @notice Returns the expiration time parameter stored in the voting settings.
+    /// @return The expiration time parameter.
+    function expirationTime() public view virtual returns (uint32) {
+        return votingSettings.expirationTime;
+    }
+
     /// @notice Returns the minimum voting power required to create a proposal stored in the voting settings.
     /// @return The minimum voting power required to create a proposal.
     function minProposerVotingPower() public view virtual returns (uint256) {
@@ -505,6 +524,7 @@ abstract contract MajorityVotingBase is
     /// @param _proposalId The ID of the proposal.
     /// @return open Whether the proposal is open or not.
     /// @return executed Whether the proposal is executed or not.
+    /// @return expired Whether the proposal has expired or not.
     /// @return parameters The parameters of the proposal.
     /// @return tally The current tally of the proposal.
     /// @return actions The actions to be executed to the `target` contract address.
@@ -517,6 +537,7 @@ abstract contract MajorityVotingBase is
         returns (
             bool open,
             bool executed,
+            bool expired,
             ProposalParameters memory parameters,
             Tally memory tally,
             Action[] memory actions,
@@ -528,6 +549,7 @@ abstract contract MajorityVotingBase is
 
         open = _isProposalOpen(proposal_);
         executed = proposal_.executed;
+        expired = _isProposalExpired(proposal_);
         parameters = proposal_.parameters;
         tally = proposal_.tally;
         actions = proposal_.actions;
@@ -693,6 +715,8 @@ abstract contract MajorityVotingBase is
             return false;
         }
 
+        if (_isProposalExpired(proposal_)) return false;
+
         return _hasSucceeded(_proposalId, isProposalOpen);
     }
 
@@ -704,6 +728,15 @@ abstract contract MajorityVotingBase is
 
         return proposal_.parameters.startDate <= currentTime && currentTime < proposal_.parameters.endDate
             && !proposal_.executed;
+    }
+
+    /// @notice Internal function to check if a proposal has expired.
+    /// @param proposal_ The proposal struct.
+    /// @return True if the proposal has expired, false otherwise.
+    function _isProposalExpired(Proposal storage proposal_) internal view virtual returns (bool) {
+        uint64 currentTime = block.timestamp.toUint64();
+
+        return currentTime > proposal_.parameters.endDate + uint64(votingSettings.expirationTime);
     }
 
     /// @notice Internal function to update the plugin-wide proposal settings.
@@ -737,6 +770,14 @@ abstract contract MajorityVotingBase is
             revert MaxDurationOutOfBounds({limit: 365 days, actual: _votingSettings.maxDuration});
         }
 
+        if (_votingSettings.expirationTime < 1 days) {
+            revert ExpirationTimeOutOfBounds({limit: 1 days, actual: _votingSettings.expirationTime});
+        }
+
+        if (_votingSettings.expirationTime > 365 days) {
+            revert ExpirationTimeOutOfBounds({limit: 365 days, actual: _votingSettings.expirationTime});
+        }
+
         votingSettings = _votingSettings;
 
         emit VotingSettingsUpdated({
@@ -745,8 +786,24 @@ abstract contract MajorityVotingBase is
             minParticipation: _votingSettings.minParticipation,
             minDuration: _votingSettings.minDuration,
             maxDuration: _votingSettings.maxDuration,
+            expirationTime: _votingSettings.expirationTime,
             minProposerVotingPower: _votingSettings.minProposerVotingPower
         });
+    }
+
+    /// @notice Internal function to set the expiration time in the voting settings.
+    /// @dev This is used during upgrades
+    /// @param _expirationTime The expiration time to be validated and set.
+    function _setExpirationTime(uint32 _expirationTime) internal virtual {
+        if (_expirationTime < 1 days) {
+            revert ExpirationTimeOutOfBounds({limit: 1 days, actual: _expirationTime});
+        }
+
+        if (_expirationTime > 365 days) {
+            revert ExpirationTimeOutOfBounds({limit: 365 days, actual: _expirationTime});
+        }
+
+        votingSettings.expirationTime = _expirationTime;
     }
 
     /// @notice Checks if proposal exists or not.
