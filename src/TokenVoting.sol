@@ -189,7 +189,12 @@ contract TokenVoting is IMembership, MajorityVotingBase {
 
         (v.startDate, _endDate) = _validateEndDate(_endDate);
 
-        proposalId = _createProposalId(keccak256(abi.encode(_actions, _metadata)));
+        proposalId = _createProposalId(keccak256(abi.encode(
+            _actions,
+            _metadata,
+            _allowFailureMap,
+            _endDate
+        )));
 
         // Store proposal related information
         Proposal storage proposal_ = proposals[proposalId];
