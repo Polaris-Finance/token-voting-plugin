@@ -193,8 +193,7 @@ contract TokenVoting is IMembership, MajorityVotingBase {
             _actions,
             _metadata,
             _allowFailureMap,
-            _endDate,
-            _voteOption
+            _endDate
         )));
 
         // Store proposal related information
