@@ -271,7 +271,7 @@ contract TokenVoting is IMembership, MajorityVotingBase {
 
     /// @inheritdoc IMembership
     function isMember(address _account) external view returns (bool) {
-        // A member must have at least one token delegated to her/him to be able to vote.
+        // A member must have at least one non-expired token delegated to her/him to be able to vote.
         return votingToken.getVotes(_account) > 0;
     }
 
