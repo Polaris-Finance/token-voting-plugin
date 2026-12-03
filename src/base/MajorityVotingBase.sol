@@ -220,8 +220,9 @@ abstract contract MajorityVotingBase is
 
     /// @notice The [ERC-165](https://eips.ethereum.org/EIPS/eip-165) interface ID of the contract.
     bytes4 internal constant MAJORITY_VOTING_BASE_INTERFACE_ID = this.minDuration.selector ^ this.maxDuration.selector
-        ^ this.expirationTime.selector ^ this.minProposerVotingPower.selector ^ this.votingMode.selector ^ this.totalVotingPower.selector
-        ^ this.getProposal.selector ^ this.updateVotingSettings.selector ^ this.updateMinApprovals.selector
+        ^ this.expirationTime.selector ^ this.minProposerVotingPower.selector ^ this.votingMode.selector
+        ^ this.totalVotingPower.selector ^ this.getProposal.selector ^ this.updateVotingSettings.selector
+        ^ this.updateMinApprovals.selector
         ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint256,uint64,uint8,bool)"))
         ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint256,uint64,uint64,uint8,bool)"))
         ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint64,uint64,bytes)"));
