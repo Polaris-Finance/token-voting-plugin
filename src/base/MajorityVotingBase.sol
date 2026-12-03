@@ -831,12 +831,7 @@ abstract contract MajorityVotingBase is
     /// @param _end The end date of the proposal. If 0, `_start + minDuration` is used.
     /// @return startDate Current timestamp.
     /// @return endDate The validated end date of the proposal.
-    function _validateEndDate(uint64 _end)
-        internal
-        view
-        virtual
-        returns (uint64 startDate, uint64 endDate)
-    {
+    function _validateEndDate(uint64 _end) internal view virtual returns (uint64 startDate, uint64 endDate) {
         startDate = block.timestamp.toUint64();
 
         // Since `minDuration` is limited to 1 year, and `startDate` is current timestamp, this cannot overflow
