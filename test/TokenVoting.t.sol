@@ -65,6 +65,7 @@ contract TokenVotingTest is TestBase {
                 minParticipation: 100_000,
                 minDuration: ONE_HOUR,
                 maxDuration: 14 days,
+                expirationTime: 30 days,
                 minProposerVotingPower: 0
             }),
             token,
@@ -91,6 +92,7 @@ contract TokenVotingTest is TestBase {
             minParticipation: 200_000, // 20%
             minDuration: ONE_DAY,
             maxDuration: 14 days,
+            expirationTime: 30 days,
             minProposerVotingPower: 1 ether
         });
         uint256 minApprovals = 100_000; // 10%
@@ -135,7 +137,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(alice);
         uint256 proposalId = plugin.createProposal("", new Action[](0), 0, 0, bytes(""));
 
-        (,, MajorityVotingBase.ProposalParameters memory parameters,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory parameters,,,,) = plugin.getProposal(proposalId);
         assertEq(parameters.snapshotTimepoint, block.number - 1);
 
         // 2
@@ -149,7 +151,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(alice);
         proposalId = plugin.createProposal("", new Action[](0), 0, 0, bytes(""));
 
-        (,, parameters,,,,) = plugin.getProposal(proposalId);
+        (,,, parameters,,,,) = plugin.getProposal(proposalId);
         assertEq(parameters.snapshotTimepoint, 499);
     }
 
@@ -165,7 +167,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(alice);
         uint256 proposalId = plugin.createProposal("", new Action[](0), 0, 0, bytes(""));
 
-        (,, MajorityVotingBase.ProposalParameters memory parameters,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory parameters,,,,) = plugin.getProposal(proposalId);
         assertEq(parameters.snapshotTimepoint, 499999);
     }
 
@@ -185,7 +187,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(alice);
         uint256 proposalId = plugin.createProposal("", new Action[](0), 0, 0, bytes(""));
 
-        (,, MajorityVotingBase.ProposalParameters memory parameters,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory parameters,,,,) = plugin.getProposal(proposalId);
         assertEq(parameters.snapshotTimepoint, 699);
     }
 
@@ -217,7 +219,7 @@ contract TokenVotingTest is TestBase {
             vm.prank(bob);
             plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, true);
 
-            (bool open, bool executed,,,,,) = plugin.getProposal(proposalId);
+            (bool open, bool executed,,,,,,) = plugin.getProposal(proposalId);
             assertFalse(open);
             assertTrue(executed);
         }
@@ -235,6 +237,7 @@ contract TokenVotingTest is TestBase {
                 minParticipation: 200_000, // 20%
                 minDuration: ONE_DAY,
                 maxDuration: 14 days,
+                expirationTime: 30 days,
                 minProposerVotingPower: 0
             });
             uint256 minApprovals = 1_000_000; // 100%
@@ -292,6 +295,7 @@ contract TokenVotingTest is TestBase {
             minParticipation: 200_000, // 20%
             minDuration: ONE_DAY,
             maxDuration: 14 days,
+            expirationTime: 30 days,
             minProposerVotingPower: 0
         });
         uint256 minApprovals = 1_000_000; // 100%
@@ -360,8 +364,9 @@ contract TokenVotingTest is TestBase {
     function test_WhenCallingSupportsInterfaceForMajorityVotingBase() external givenInTheERC165Context {
         // It supports the `MajorityVotingBase` interface
         bytes4 interfaceId = plugin.minDuration.selector ^ plugin.maxDuration.selector
-            ^ plugin.minProposerVotingPower.selector ^ plugin.votingMode.selector ^ plugin.totalVotingPower.selector
-            ^ plugin.getProposal.selector ^ plugin.updateVotingSettings.selector ^ plugin.updateMinApprovals.selector
+            ^ plugin.expirationTime.selector ^ plugin.minProposerVotingPower.selector ^ plugin.votingMode.selector
+            ^ plugin.totalVotingPower.selector ^ plugin.getProposal.selector ^ plugin.updateVotingSettings.selector
+            ^ plugin.updateMinApprovals.selector
             ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint256,uint64,uint8,bool)"))
             ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint256,uint64,uint64,uint8,bool)"))
             ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint64,uint64,bytes)"));
@@ -369,7 +374,7 @@ contract TokenVotingTest is TestBase {
     }
 
     function test_WhenCallingSupportsInterfaceForTheOldMajorityVotingBase() external givenInTheERC165Context {
-        // It supports the `MajorityVotingBase` OLD interface
+        // It supports the `MajorityVotingBase` OLD interface (without `expirationTime` and `updateMinApprovals`)
         bytes4 interfaceId = plugin.minDuration.selector ^ plugin.maxDuration.selector
             ^ plugin.minProposerVotingPower.selector ^ plugin.votingMode.selector ^ plugin.totalVotingPower.selector
             ^ plugin.getProposal.selector ^ plugin.updateVotingSettings.selector
@@ -433,7 +438,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(alice);
         uint256 proposalId = plugin.createProposal(metadata, actions, 0, 0, data);
 
-        (bool open, bool executed,,,,,) = plugin.getProposal(proposalId);
+        (bool open, bool executed,,,,,,) = plugin.getProposal(proposalId);
         assertFalse(open, "Proposal should be closed because it was executed");
         assertTrue(executed, "Proposal should be executed");
     }
@@ -449,7 +454,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(alice);
         uint256 proposalId = plugin.createProposal(metadata, actions, 0, 0, "");
 
-        (bool open, bool executed,,,,,) = plugin.getProposal(proposalId);
+        (bool open, bool executed,,,,,,) = plugin.getProposal(proposalId);
         assertTrue(open, "Proposal should be open");
         assertFalse(executed, "Proposal should not be executed");
     }
@@ -526,7 +531,7 @@ contract TokenVotingTest is TestBase {
         dao.grant(address(plugin), address(this), keccak256("CREATE_PROPOSAL_PERMISSION"));
         uint256 proposalId = plugin.createProposal("meta", new Action[](0), 0, 0, "");
 
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         assertEq(params.minVotingPower, 3 ether);
     }
 
@@ -681,7 +686,7 @@ contract TokenVotingTest is TestBase {
     {
         // It creates a proposal if `_msgSender` had sufficient voting power in the last block
         uint256 proposalId = _createDummyProposal(alice);
-        (bool open,,,,,,) = plugin.getProposal(proposalId);
+        (bool open,,,,,,,) = plugin.getProposal(proposalId);
         assertTrue(open);
 
         // Even if they are transferred away
@@ -706,7 +711,7 @@ contract TokenVotingTest is TestBase {
         vm.roll(block.number + 1);
 
         uint256 proposalId = _createDummyProposal(carol);
-        (bool open,,,,,,) = plugin.getProposal(proposalId);
+        (bool open,,,,,,,) = plugin.getProposal(proposalId);
         assertTrue(open);
     }
 
@@ -855,7 +860,7 @@ contract TokenVotingTest is TestBase {
 
         // It sets the startDate to now and endDate to startDate + minDuration, if zeros are provided as an inputs
         uint256 proposalId = _createDummyProposal(alice);
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
 
         assertEq(params.startDate, block.timestamp);
         assertEq(params.endDate, block.timestamp + plugin.minDuration());
@@ -869,7 +874,7 @@ contract TokenVotingTest is TestBase {
         dao.grant(address(plugin), alice, plugin.CREATE_PROPOSAL_PERMISSION_ID());
 
         uint256 proposalId = _createDummyProposal(alice);
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
 
         assertEq(params.minVotingPower, 4);
     }
@@ -886,7 +891,7 @@ contract TokenVotingTest is TestBase {
         dao.grant(address(plugin), alice, plugin.CREATE_PROPOSAL_PERMISSION_ID());
 
         uint256 proposalId = _createDummyProposal(alice);
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
 
         assertEq(params.minVotingPower, 0.25 ether);
     }
@@ -900,7 +905,7 @@ contract TokenVotingTest is TestBase {
         uint256 proposalId =
             plugin.createProposal("0x", new Action[](0), 0, 0, 0, IMajorityVoting.VoteOption.None, false);
 
-        (,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
+        (,,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
         assertEq(tally.yes, 0);
         assertEq(tally.no, 0);
         assertEq(tally.abstain, 0);
@@ -922,7 +927,7 @@ contract TokenVotingTest is TestBase {
         uint256 proposalId =
             plugin.createProposal("0x", new Action[](0), 0, 0, 0, IMajorityVoting.VoteOption.Yes, false);
 
-        (,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
+        (,,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
         assertEq(tally.yes, 1 ether);
         assertEq(uint256(plugin.getVoteOption(proposalId, alice)), uint256(IMajorityVoting.VoteOption.Yes));
     }
@@ -983,7 +988,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(vm.addr(103));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.Abstain, false);
 
-        (,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
+        (,,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
         assertEq(tally.yes, bal);
         assertEq(tally.no, bal);
         assertEq(tally.abstain, bal);
@@ -1043,14 +1048,136 @@ contract TokenVotingTest is TestBase {
         vm.prank(vm.addr(103));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.No, false);
 
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
 
         assertTrue(plugin.canExecute(proposalId));
         plugin.execute(proposalId);
-        (bool open, bool executed,,,,,) = plugin.getProposal(proposalId);
+        (bool open, bool executed,,,,,,) = plugin.getProposal(proposalId);
         assertFalse(open);
         assertTrue(executed);
+    }
+
+    function test_WhenCheckingTheExpirationTimeGetter() external givenInTheStandardVotingMode {
+        // It returns the configured expiration time
+        assertEq(plugin.expirationTime(), 30 days);
+    }
+
+    function test_WhenAnExpiredProposalCannotBeExecuted() external givenInTheStandardVotingMode {
+        // It can execute before expiration but not after
+        uint256 proposalId = _createDummyProposal(vm.addr(100));
+        // 2 yes (20), 1 no (10) -> 3 voters, 30 total votes -> 30% participation, >50% support
+        vm.prank(vm.addr(101));
+        plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, false);
+        vm.prank(vm.addr(102));
+        plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, false);
+        vm.prank(vm.addr(103));
+        plugin.vote(proposalId, IMajorityVoting.VoteOption.No, false);
+
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+
+        // Warp to just after the end date - proposal is closed but not expired
+        vm.warp(params.endDate + 1);
+        assertTrue(plugin.canExecute(proposalId));
+        (,, bool expired,,,,,) = plugin.getProposal(proposalId);
+        assertFalse(expired);
+
+        // Warp to exactly the expiration boundary - still not expired (strict `>` comparison)
+        vm.warp(params.endDate + plugin.expirationTime());
+        assertTrue(plugin.canExecute(proposalId));
+        (,, expired,,,,,) = plugin.getProposal(proposalId);
+        assertFalse(expired);
+
+        // Warp past the expiration time - proposal is now expired
+        vm.warp(params.endDate + plugin.expirationTime() + 1);
+        assertFalse(plugin.canExecute(proposalId));
+        (,, expired,,,,,) = plugin.getProposal(proposalId);
+        assertTrue(expired);
+
+        // Execution reverts because the proposal has expired
+        vm.expectRevert(
+            abi.encodeWithSelector(MajorityVotingBase.ProposalExecutionForbidden.selector, proposalId)
+        );
+        plugin.execute(proposalId);
+    }
+
+    function test_WhenAnExpiredProposalHasSucceededReturnsTrue() external givenInTheStandardVotingMode {
+        uint256 proposalId = _createDummyProposal(vm.addr(100));
+        vm.prank(vm.addr(101));
+        plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, false);
+        vm.prank(vm.addr(102));
+        plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, false);
+        vm.prank(vm.addr(103));
+        plugin.vote(proposalId, IMajorityVoting.VoteOption.No, false);
+
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+
+        // Before expiration, the proposal has succeeded
+        vm.warp(params.endDate + 1);
+        assertTrue(plugin.hasSucceeded(proposalId));
+        assertTrue(plugin.canExecute(proposalId));
+
+        // After expiration, it can no longer be executed even though it had succeeded
+        vm.warp(params.endDate + plugin.expirationTime() + 1);
+        assertTrue(plugin.hasSucceeded(proposalId));
+        assertFalse(plugin.canExecute(proposalId));
+    }
+
+    function test_WhenUpdatingExpirationTimeAffectsNewProposals() external givenInTheStandardVotingMode {
+        // It applies the new expiration time to proposals created after the update
+
+        // Grant permission to update voting settings
+        dao.grant(address(plugin), address(this), plugin.UPDATE_VOTING_SETTINGS_PERMISSION_ID());
+
+        // Create a proposal with the initial 30-day expiration time
+        uint256 proposalId1 = _createDummyProposal(vm.addr(100));
+        vm.prank(vm.addr(101));
+        plugin.vote(proposalId1, IMajorityVoting.VoteOption.Yes, false);
+        vm.prank(vm.addr(102));
+        plugin.vote(proposalId1, IMajorityVoting.VoteOption.Yes, false);
+        vm.prank(vm.addr(103));
+        plugin.vote(proposalId1, IMajorityVoting.VoteOption.No, false);
+
+        (,,, MajorityVotingBase.ProposalParameters memory params1,,,,) = plugin.getProposal(proposalId1);
+
+        // Update to a shorter expiration time (2 days)
+        vm.roll(block.number + 1);
+        vm.warp(block.timestamp + 1);
+        MajorityVotingBase.VotingSettings memory newSettings = MajorityVotingBase.VotingSettings({
+            votingMode: MajorityVotingBase.VotingMode.Standard,
+            supportThreshold: 500_000,
+            minParticipation: 200_000,
+            minDuration: 1 days,
+            maxDuration: 14 days,
+            expirationTime: 2 days,
+            minProposerVotingPower: 1 ether
+        });
+        plugin.updateVotingSettings(newSettings);
+        assertEq(plugin.expirationTime(), 2 days);
+
+        // Create a second proposal with the new 2-day expiration time
+        vm.roll(block.number + 1);
+        vm.warp(block.timestamp + 1);
+        uint256 proposalId2 = _createDummyProposal(vm.addr(100));
+        vm.prank(vm.addr(101));
+        plugin.vote(proposalId2, IMajorityVoting.VoteOption.Yes, false);
+        vm.prank(vm.addr(102));
+        plugin.vote(proposalId2, IMajorityVoting.VoteOption.Yes, false);
+        vm.prank(vm.addr(103));
+        plugin.vote(proposalId2, IMajorityVoting.VoteOption.No, false);
+
+        (,,, MajorityVotingBase.ProposalParameters memory params2,,,,) = plugin.getProposal(proposalId2);
+
+        // Warp to after the end dates but within the original 30-day expiration
+        vm.warp(params2.endDate + 3 days);
+
+        // Both proposals should be expired
+        assertFalse(plugin.canExecute(proposalId1));
+        assertFalse(plugin.canExecute(proposalId2));
+        (,, bool expired1,,,,,) = plugin.getProposal(proposalId1);
+        assertTrue(expired1);
+        (,, bool expired2,,,,,) = plugin.getProposal(proposalId2);
+        assertTrue(expired2);
     }
 
     function test_WhenVotingWithTheTryEarlyExecutionOption() external givenInTheStandardVotingMode {
@@ -1064,7 +1191,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(vm.addr(107));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, true); // try early exec
 
-        (, bool executed,,,,,) = plugin.getProposal(proposalId);
+        (, bool executed,,,,,,) = plugin.getProposal(proposalId);
         assertFalse(executed);
     }
 
@@ -1085,7 +1212,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(vm.addr(103));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.No, false);
 
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
 
         dao.revoke(address(dao), address(plugin), dao.EXECUTE_PERMISSION_ID());
@@ -1157,7 +1284,7 @@ contract TokenVotingTest is TestBase {
         emit IMajorityVoting.VoteCast(proposalId, vm.addr(103), IMajorityVoting.VoteOption.Abstain, bal);
         plugin.vote(proposalId, IMajorityVoting.VoteOption.Abstain, false);
 
-        (,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
+        (,,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
         assertEq(tally.yes, bal);
         assertEq(tally.no, bal);
         assertEq(tally.abstain, bal);
@@ -1207,7 +1334,7 @@ contract TokenVotingTest is TestBase {
 
         assertTrue(plugin.canExecute(proposalId));
         plugin.execute(proposalId);
-        (, bool executed,,,,,) = plugin.getProposal(proposalId);
+        (, bool executed,,,,,,) = plugin.getProposal(proposalId);
         assertTrue(executed);
     }
 
@@ -1227,7 +1354,7 @@ contract TokenVotingTest is TestBase {
 
         assertFalse(plugin.canExecute(proposalId));
 
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
 
         assertTrue(plugin.canExecute(proposalId));
@@ -1241,7 +1368,7 @@ contract TokenVotingTest is TestBase {
         plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, false);
 
         assertFalse(plugin.canExecute(proposalId));
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
         assertFalse(plugin.canExecute(proposalId));
     }
@@ -1285,7 +1412,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(vm.addr(106));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, true);
 
-        (, bool executed,,,,,) = plugin.getProposal(proposalId);
+        (, bool executed,,,,,,) = plugin.getProposal(proposalId);
         assertTrue(executed);
     }
 
@@ -1310,10 +1437,10 @@ contract TokenVotingTest is TestBase {
         vm.prank(vm.addr(106));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, true);
 
-        (,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
+        (,,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
         assertEq(tally.yes, 60 ether);
 
-        (, bool executed,,,,,) = plugin.getProposal(proposalId);
+        (, bool executed,,,,,,) = plugin.getProposal(proposalId);
         assertFalse(executed, "Should not execute without permission");
     }
 
@@ -1364,7 +1491,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(vm.addr(103));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.Abstain, false);
 
-        (,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
+        (,,,, MajorityVotingBase.Tally memory tally,,,) = plugin.getProposal(proposalId);
         assertEq(tally.yes, bal);
         assertEq(tally.no, bal);
         assertEq(tally.abstain, bal);
@@ -1388,19 +1515,19 @@ contract TokenVotingTest is TestBase {
 
         vm.startPrank(vm.addr(101));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, false);
-        (,,, MajorityVotingBase.Tally memory tally1,,,) = plugin.getProposal(proposalId);
+        (,,,, MajorityVotingBase.Tally memory tally1,,,) = plugin.getProposal(proposalId);
         assertEq(tally1.yes, bal);
         assertEq(tally1.no, 0);
         assertEq(tally1.abstain, 0);
 
         plugin.vote(proposalId, IMajorityVoting.VoteOption.No, false);
-        (,,, MajorityVotingBase.Tally memory tally2,,,) = plugin.getProposal(proposalId);
+        (,,,, MajorityVotingBase.Tally memory tally2,,,) = plugin.getProposal(proposalId);
         assertEq(tally2.yes, 0);
         assertEq(tally2.no, bal);
         assertEq(tally2.abstain, 0);
 
         plugin.vote(proposalId, IMajorityVoting.VoteOption.Abstain, false);
-        (,,, MajorityVotingBase.Tally memory tally3,,,) = plugin.getProposal(proposalId);
+        (,,,, MajorityVotingBase.Tally memory tally3,,,) = plugin.getProposal(proposalId);
         assertEq(tally3.yes, 0);
         assertEq(tally3.no, 0);
         assertEq(tally3.abstain, bal);
@@ -1432,7 +1559,7 @@ contract TokenVotingTest is TestBase {
 
         assertFalse(plugin.canExecute(proposalId));
 
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
 
         assertTrue(plugin.canExecute(proposalId));
@@ -1446,7 +1573,7 @@ contract TokenVotingTest is TestBase {
             plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, true);
         }
 
-        (, bool executed,,,,,) = plugin.getProposal(proposalId);
+        (, bool executed,,,,,,) = plugin.getProposal(proposalId);
         assertFalse(executed);
     }
 
@@ -1488,7 +1615,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(vm.addr(102));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.Yes, false);
 
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
         assertFalse(plugin.canExecute(proposalId));
     }
@@ -1508,7 +1635,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(vm.addr(103));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.No, false);
 
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
         assertFalse(plugin.canExecute(proposalId));
     }
@@ -1528,7 +1655,7 @@ contract TokenVotingTest is TestBase {
         vm.prank(vm.addr(103));
         plugin.vote(proposalId, IMajorityVoting.VoteOption.No, false);
 
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
         assertFalse(plugin.canExecute(proposalId));
     }
@@ -1549,7 +1676,7 @@ contract TokenVotingTest is TestBase {
             vm.prank(vm.addr(100 + i));
             plugin.vote(proposalId, IMajorityVoting.VoteOption.No, false);
         }
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
         assertFalse(plugin.canExecute(proposalId));
     }
@@ -1569,7 +1696,7 @@ contract TokenVotingTest is TestBase {
         plugin.vote(proposalId, IMajorityVoting.VoteOption.No, false);
         assertFalse(plugin.canExecute(proposalId));
 
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
         assertTrue(plugin.canExecute(proposalId));
     }
@@ -1607,7 +1734,7 @@ contract TokenVotingTest is TestBase {
         // It does not execute with 0 votes
         uint256 proposalId = _createDummyProposal(alice);
         assertFalse(plugin.canExecute(proposalId));
-        (,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
+        (,,, MajorityVotingBase.ProposalParameters memory params,,,,) = plugin.getProposal(proposalId);
         vm.warp(params.endDate);
         assertFalse(plugin.canExecute(proposalId));
     }

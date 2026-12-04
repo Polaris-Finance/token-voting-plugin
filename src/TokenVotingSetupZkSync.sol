@@ -281,6 +281,10 @@ contract TokenVotingSetupZkSync is PluginUpgradeableSetup {
             preparedSetupData.helpers[0] = votingPowerCondition;
 
             initData = abi.encodeCall(TokenVoting.initializeFrom, (_fromBuild, _payload.data));
+        } else if (_fromBuild < 4) {
+            // Upgrading from build 3 to build 4: no permission changes are needed,
+            // but `initializeFrom` must be called to set the expiration time and detect the token clock.
+            initData = abi.encodeCall(TokenVoting.initializeFrom, (_fromBuild, _payload.data));
         }
     }
 

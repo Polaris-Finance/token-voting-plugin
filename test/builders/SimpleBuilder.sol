@@ -25,6 +25,7 @@ contract SimpleBuilder is TestBase {
     uint32 supportThreshold = 500_000; // 50%
     uint32 minParticipation = 100_000; // 10%
     uint64 minDuration = 60 * 60; // 1h
+    uint32 expirationTime = 30 days;
     uint256 minProposerVotingPower;
 
     IVotesUpgradeable token;
@@ -71,6 +72,11 @@ contract SimpleBuilder is TestBase {
 
     function withMinDuration(uint64 _newValue) public returns (SimpleBuilder) {
         minDuration = _newValue;
+        return this;
+    }
+
+    function withExpirationTime(uint32 _newValue) public returns (SimpleBuilder) {
+        expirationTime = _newValue;
         return this;
     }
 
@@ -180,6 +186,7 @@ contract SimpleBuilder is TestBase {
             minParticipation: minParticipation,
             minDuration: minDuration,
             maxDuration: 14 days,
+            expirationTime: expirationTime,
             minProposerVotingPower: minProposerVotingPower
         });
 

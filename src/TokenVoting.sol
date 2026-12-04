@@ -102,18 +102,32 @@ contract TokenVoting is IMembership, MajorityVotingBase {
     /// @param _initData The initialization data to be passed to via `upgradeToAndCall`
     ///     (see [ERC-1967](https://docs.openzeppelin.com/contracts/4.x/api/proxy#ERC1967Upgrade)).
     function initializeFrom(uint16 _fromBuild, bytes calldata _initData) external reinitializer(3) {
+        uint32 expirationTime;
+
         if (_fromBuild < 3) {
-            (uint256 minApprovals, TargetConfig memory targetConfig, bytes memory pluginMetadata) =
-                abi.decode(_initData, (uint256, TargetConfig, bytes));
+            (
+                uint256 minApprovals,
+                TargetConfig memory targetConfig,
+                bytes memory pluginMetadata,
+                uint32 _expirationTime
+            ) = abi.decode(_initData, (uint256, TargetConfig, bytes, uint32));
 
             _updateMinApprovals(minApprovals);
 
             _setTargetConfig(targetConfig);
 
             _setMetadata(pluginMetadata);
+
+            expirationTime = _expirationTime;
+        } else {
+            // _fromBuild >= 3
+            expirationTime = abi.decode(_initData, (uint32));
         }
+
         if (_fromBuild < 4) {
             _detectTokenClock();
+
+            _setExpirationTime(expirationTime);
 
             // @dev The list of excluded accounts are intentionally skipped here
             //      Changing the excluded supply on the fly could break important governance invariants,

@@ -25,10 +25,10 @@ contract MajorityVotingBaseTest is TestBase {
     MajorityVotingBase.VotingSettings internal defaultNewVotingSettings;
 
     bytes4 internal constant MAJORITY_VOTING_BASE_INTERFACE_ID = MajorityVotingBase.minDuration.selector
-        ^ MajorityVotingBase.maxDuration.selector ^ MajorityVotingBase.minProposerVotingPower.selector
-        ^ MajorityVotingBase.votingMode.selector ^ MajorityVotingBase.totalVotingPower.selector
-        ^ MajorityVotingBase.getProposal.selector ^ MajorityVotingBase.updateVotingSettings.selector
-        ^ MajorityVotingBase.updateMinApprovals.selector
+        ^ MajorityVotingBase.maxDuration.selector ^ MajorityVotingBase.expirationTime.selector
+        ^ MajorityVotingBase.minProposerVotingPower.selector ^ MajorityVotingBase.votingMode.selector
+        ^ MajorityVotingBase.totalVotingPower.selector ^ MajorityVotingBase.getProposal.selector
+        ^ MajorityVotingBase.updateVotingSettings.selector ^ MajorityVotingBase.updateMinApprovals.selector
         ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint256,uint64,uint8,bool)"))
         ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint256,uint64,uint64,uint8,bool)"))
         ^ bytes4(keccak256("createProposal(bytes,(address,uint256,bytes)[],uint64,uint64,bytes)"));
@@ -45,6 +45,7 @@ contract MajorityVotingBaseTest is TestBase {
             minParticipation: 200_000,
             minDuration: 1 hours,
             maxDuration: 14 days,
+            expirationTime: 30 days,
             minProposerVotingPower: 0
         });
     }
@@ -64,6 +65,7 @@ contract MajorityVotingBaseTest is TestBase {
                 minParticipation: 100_000,
                 minDuration: 1 hours,
                 maxDuration: 14 days,
+                expirationTime: 30 days,
                 minProposerVotingPower: 0
             }),
             token,
@@ -150,6 +152,27 @@ contract MajorityVotingBaseTest is TestBase {
         // The old interface is the current one without `updateMinApprovals`.
         bytes4 oldInterfaceId = MAJORITY_VOTING_BASE_INTERFACE_ID ^ plugin.updateMinApprovals.selector;
         assertTrue(plugin.supportsInterface(oldInterfaceId));
+    }
+
+    function test_WhenCallingSupportsInterfaceWithTheMajorityVotingBasePreExpirationInterface()
+        external
+        view
+        givenTheContractIsDeployed
+    {
+        // It supports the `MajorityVotingBase` interface from before `expirationTime` was added (v1.3)
+        bytes4 preExpirationInterfaceId = MAJORITY_VOTING_BASE_INTERFACE_ID ^ plugin.expirationTime.selector;
+        assertTrue(plugin.supportsInterface(preExpirationInterfaceId));
+    }
+
+    function test_WhenCallingSupportsInterfaceWithTheMajorityVotingBaseOldestInterface()
+        external
+        view
+        givenTheContractIsDeployed
+    {
+        // It supports the `MajorityVotingBase` oldest interface (without `expirationTime` and `updateMinApprovals`)
+        bytes4 oldestInterfaceId =
+            MAJORITY_VOTING_BASE_INTERFACE_ID ^ plugin.expirationTime.selector ^ plugin.updateMinApprovals.selector;
+        assertTrue(plugin.supportsInterface(oldestInterfaceId));
     }
 
     modifier givenThePluginIsInitialized() {
@@ -293,6 +316,60 @@ contract MajorityVotingBaseTest is TestBase {
         plugin.updateVotingSettings(defaultNewVotingSettings);
     }
 
+    function test_WhenCallingUpdateVotingSettingsWhereExpirationTimeIsShorterThanOneDay()
+        external
+        givenThePluginIsInitialized
+    {
+        // It reverts if the expiration time is shorter than one day
+        defaultNewVotingSettings.expirationTime = 1 days - 1;
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                MajorityVotingBase.ExpirationTimeOutOfBounds.selector,
+                1 days,
+                defaultNewVotingSettings.expirationTime
+            )
+        );
+        plugin.updateVotingSettings(defaultNewVotingSettings);
+    }
+
+    function test_WhenCallingUpdateVotingSettingsWhereExpirationTimeIsLongerThanOneYear()
+        external
+        givenThePluginIsInitialized
+    {
+        // It reverts if the expiration time is longer than one year
+        defaultNewVotingSettings.expirationTime = 365 days + 1;
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                MajorityVotingBase.ExpirationTimeOutOfBounds.selector,
+                365 days,
+                defaultNewVotingSettings.expirationTime
+            )
+        );
+        plugin.updateVotingSettings(defaultNewVotingSettings);
+    }
+
+    function test_WhenCallingUpdateVotingSettingsWhereExpirationTimeIsExactlyOneDay()
+        external
+        givenThePluginIsInitialized
+    {
+        // It accepts the expiration time at the minimum boundary (exactly one day)
+        defaultNewVotingSettings.expirationTime = 1 days;
+        plugin.updateVotingSettings(defaultNewVotingSettings);
+        assertEq(plugin.expirationTime(), 1 days);
+    }
+
+    function test_WhenCallingUpdateVotingSettingsWhereExpirationTimeIsExactlyOneYear()
+        external
+        givenThePluginIsInitialized
+    {
+        // It accepts the expiration time at the maximum boundary (exactly one year)
+        defaultNewVotingSettings.expirationTime = 365 days;
+        plugin.updateVotingSettings(defaultNewVotingSettings);
+        assertEq(plugin.expirationTime(), 365 days);
+    }
+
     function test_WhenCallingUpdateVotingSettings2() external givenThePluginIsInitialized {
         // It should change the voting settings successfully
 
@@ -303,6 +380,7 @@ contract MajorityVotingBaseTest is TestBase {
             defaultNewVotingSettings.minParticipation,
             defaultNewVotingSettings.minDuration,
             defaultNewVotingSettings.maxDuration,
+            defaultNewVotingSettings.expirationTime,
             defaultNewVotingSettings.minProposerVotingPower
         );
 
@@ -314,6 +392,7 @@ contract MajorityVotingBaseTest is TestBase {
             uint32 participation,
             uint64 minDuration,
             uint64 maxDuration,
+            uint32 expTime,
             uint256 proposerPower
         ) = (
             plugin.votingMode(),
@@ -321,6 +400,7 @@ contract MajorityVotingBaseTest is TestBase {
             plugin.minParticipation(),
             plugin.minDuration(),
             plugin.maxDuration(),
+            plugin.expirationTime(),
             plugin.minProposerVotingPower()
         );
 
@@ -329,6 +409,7 @@ contract MajorityVotingBaseTest is TestBase {
         assertEq(participation, defaultNewVotingSettings.minParticipation);
         assertEq(minDuration, defaultNewVotingSettings.minDuration);
         assertEq(maxDuration, defaultNewVotingSettings.maxDuration);
+        assertEq(expTime, defaultNewVotingSettings.expirationTime);
         assertEq(proposerPower, defaultNewVotingSettings.minProposerVotingPower);
     }
 
