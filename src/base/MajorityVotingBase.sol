@@ -524,8 +524,8 @@ abstract contract MajorityVotingBase is
     /// @notice Returns all information for a proposal by its ID.
     /// @param _proposalId The ID of the proposal.
     /// @return open Whether the proposal is open or not.
-    /// @return executed Whether the proposal is executed or not.
-    /// @return expired Whether the proposal has expired or not.
+    /// @return executed Whether the proposal is executed or not. Independent of the executionDeadlinePassed state.
+    /// @return executionDeadlinePassed Whether the proposal execution deadline has passed or not. Independent of the executed state.
     /// @return parameters The parameters of the proposal.
     /// @return tally The current tally of the proposal.
     /// @return actions The actions to be executed to the `target` contract address.
@@ -538,7 +538,7 @@ abstract contract MajorityVotingBase is
         returns (
             bool open,
             bool executed,
-            bool expired,
+            bool executionDeadlinePassed,
             ProposalParameters memory parameters,
             Tally memory tally,
             Action[] memory actions,
@@ -550,7 +550,7 @@ abstract contract MajorityVotingBase is
 
         open = _isProposalOpen(proposal_);
         executed = proposal_.executed;
-        expired = _isProposalExpired(proposal_);
+        executionDeadlinePassed = _isProposalExecutionDeadlinePassed(proposal_);
         parameters = proposal_.parameters;
         tally = proposal_.tally;
         actions = proposal_.actions;
@@ -716,7 +716,7 @@ abstract contract MajorityVotingBase is
             return false;
         }
 
-        if (_isProposalExpired(proposal_)) return false;
+        if (_isProposalExecutionDeadlinePassed(proposal_)) return false;
 
         return _hasSucceeded(_proposalId, isProposalOpen);
     }
@@ -731,10 +731,10 @@ abstract contract MajorityVotingBase is
             && !proposal_.executed;
     }
 
-    /// @notice Internal function to check if a proposal has expired.
+    /// @notice Internal function to check if a proposal execution deadline has passed
     /// @param proposal_ The proposal struct.
-    /// @return True if the proposal has expired, false otherwise.
-    function _isProposalExpired(Proposal storage proposal_) internal view virtual returns (bool) {
+    /// @return True if the proposal expiration time has passed, false otherwise. It's not affected by the executed state.
+    function _isProposalExecutionDeadlinePassed(Proposal storage proposal_) internal view virtual returns (bool) {
         uint64 currentTime = block.timestamp.toUint64();
 
         return currentTime > proposal_.parameters.endDate + uint64(votingSettings.expirationTime);
