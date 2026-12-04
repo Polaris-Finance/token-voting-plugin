@@ -525,12 +525,12 @@ abstract contract MajorityVotingBase is
     /// @param _proposalId The ID of the proposal.
     /// @return open Whether the proposal is open or not.
     /// @return executed Whether the proposal is executed or not. Independent of the executionDeadlinePassed state.
-    /// @return executionDeadlinePassed Whether the proposal execution deadline has passed or not. Independent of the executed state.
     /// @return parameters The parameters of the proposal.
     /// @return tally The current tally of the proposal.
     /// @return actions The actions to be executed to the `target` contract address.
     /// @return allowFailureMap The bit map representations of which actions are allowed to revert so tx still succeeds.
     /// @return targetConfig Execution configuration, applied to the proposal when it was created. Added in build 3.
+    /// @return executionDeadlinePassed Whether the proposal execution deadline has passed or not. Independent of the executed state.
     function getProposal(uint256 _proposalId)
         public
         view
@@ -538,12 +538,12 @@ abstract contract MajorityVotingBase is
         returns (
             bool open,
             bool executed,
-            bool executionDeadlinePassed,
             ProposalParameters memory parameters,
             Tally memory tally,
             Action[] memory actions,
             uint256 allowFailureMap,
-            TargetConfig memory targetConfig
+            TargetConfig memory targetConfig,
+            bool executionDeadlinePassed
         )
     {
         Proposal storage proposal_ = proposals[_proposalId];
