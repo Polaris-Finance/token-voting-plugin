@@ -158,7 +158,7 @@ contract UpgradingTest is Test {
             tok
         );
 
-        (bool open, bool executed,, MajorityVotingBase.ProposalParameters memory parameters,,,,) =
+        (bool open, bool executed, MajorityVotingBase.ProposalParameters memory parameters,,,,,) =
             TokenVoting(address(plugin)).getProposal(proposalId);
 
         // Existing proposals should remain available
@@ -170,17 +170,17 @@ contract UpgradingTest is Test {
 
         // Should detect the token clock (timestamp)
         proposalId = TokenVoting(address(plugin)).createProposal("proposal-meta-2", new Action[](0), 0, 0, "");
-        (open, executed,, parameters,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
+        (open, executed, parameters,,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
         assertEq(parameters.snapshotTimepoint, block.timestamp - 1);
 
         // Proposals are not immediately expired after the voting window closes
         vm.warp(parameters.endDate + 1);
-        (,, bool expired,,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
+        (,,,,,,, bool expired) = TokenVoting(address(plugin)).getProposal(proposalId);
         assertFalse(expired, "Proposal should not be expired right after end date");
 
         // Proposals eventually expire after the expiration time has passed
         vm.warp(parameters.endDate + 31 days);
-        (,, expired,,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
+        (,,,,,,, expired) = TokenVoting(address(plugin)).getProposal(proposalId);
         assertTrue(expired, "Proposal should be expired after expiration time");
     }
 
@@ -294,7 +294,7 @@ contract UpgradingTest is Test {
             tok
         );
 
-        (bool open, bool executed,, MajorityVotingBase.ProposalParameters memory parameters,,,,) =
+        (bool open, bool executed, MajorityVotingBase.ProposalParameters memory parameters,,,,,) =
             TokenVoting(address(plugin)).getProposal(proposalId);
 
         // Existing proposals should remain available
@@ -306,7 +306,7 @@ contract UpgradingTest is Test {
 
         // Should detect the token clock (timestamp)
         proposalId = TokenVoting(address(plugin)).createProposal("proposal-meta-2", new Action[](0), 0, 0, "");
-        (open, executed,, parameters,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
+        (open, executed, parameters,,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
         assertEq(parameters.snapshotTimepoint, block.timestamp - 1);
     }
 
@@ -420,7 +420,7 @@ contract UpgradingTest is Test {
             "some-meta"
         );
 
-        (bool open, bool executed,, MajorityVotingBase.ProposalParameters memory parameters,,,,) =
+        (bool open, bool executed, MajorityVotingBase.ProposalParameters memory parameters,,,,,) =
             TokenVoting(address(plugin)).getProposal(proposalId);
 
         // Existing proposals should remain available
@@ -432,7 +432,7 @@ contract UpgradingTest is Test {
 
         // Should detect the token clock (timestamp)
         proposalId = plugin.createProposal("proposal-meta-2", new Action[](0), 0, 0, "");
-        (open, executed,, parameters,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
+        (open, executed, parameters,,,,,) = TokenVoting(address(plugin)).getProposal(proposalId);
         assertEq(parameters.snapshotTimepoint, block.timestamp - 1);
     }
 }
